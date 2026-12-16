@@ -71,9 +71,3 @@ synthetic rows when it finishes (`--keep` leaves them). Re-seed when you're done
   500k rows first.
 - **`--reload`.** That's dev mode, with one worker and a file watcher. Benchmark with `--workers`.
 
-## Known issue found by the benchmarks
-
-`requirements.txt` was missing `cryptography`. On a fresh MySQL 8 server, the app fails at startup with
-`RuntimeError: 'cryptography' package is required for ... caching_sha2_password`. It only worked
-locally because another client, such as Workbench, had already logged in as `eticket_app` since the
-server started. Add `cryptography` to `requirements.txt`.
