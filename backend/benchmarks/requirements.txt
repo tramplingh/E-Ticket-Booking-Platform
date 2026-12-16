@@ -1,0 +1,3 @@
+# Extra packages for the benchmark scripts only (the app does not need them).
+httpx>=0.27
+locust>=2.31

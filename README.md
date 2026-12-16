@@ -144,6 +144,42 @@ Beyond the synopsis: profile page (derived **age** and multiple **phone numbers*
 - Added columns: `user.role` (admin access), `user.created_at`, `ticket.live_seat_id` (generated, see above).
 - Added `payment_status` value `partially_refunded`. Refunded amount = `payment.amount − booking.total_amount`.
 
+
+---
+
+## Testing and performance
+
+Measured on a laptop, everything on localhost. Full method and numbers are in
+[`backend/benchmarks/`](backend/benchmarks/RESULTS.md).
+
+| What | Result |
+|---|---|
+| Concurrency correctness | **0 double bookings** across 14,000 concurrent booking requests (200 buyers per seat), **0 deadlocks** with overlapping multi-seat carts, 0 database inconsistencies |
+| Load (1,000 concurrent users) | **~970 req/s, 0 errors** in 65,835 requests, p99 **30 ms**; booking transaction p50 15 ms / p99 42 ms |
+| Indexes (500k bookings) | Bookings-by-date **96× faster** (244 → 2.5 ms); user booking history **513× faster** (265 → 0.5 ms) |
+| Functional | 91-check end-to-end suite (`scripts/smoke_test.py`) |
+
+### Debugging notes from benchmarking
+
+**The 2-second tail.** The first load tests showed p99 = 2,000 ms, although p98 was 5 ms. The slow
+requests were all GETs and clustered tightly at 2.0–2.27 s. A slow database scatters its timings, so a
+tight cluster like that pointed at something with a fixed timeout. Changing the target from
+`localhost` to `127.0.0.1` removed the tail completely: **p99 2,100 ms → 30 ms, throughput 736 → 970
+req/s** at 1,000 users. This fits Windows resolving `localhost` to IPv6 `::1` first and waiting about
+2 s before falling back to IPv4, which the server listens on. Only a user's first request on a new
+connection paid the cost, which is why POSTs, which always reuse an open connection, never showed it.
+
+**The wrong first guess.** Earlier runs had 13–28 s tails. My first hypothesis was that bcrypt was
+blocking the async event loop. I moved hashing to a thread pool and measured again: no change, so I
+dropped it. The real cause was the test registering hundreds of users inside the measured window.
+bcrypt costs about 0.2 s of CPU per hash by design, and those hashes were saturating the CPU. The load
+test now registers its accounts before measuring.
+
+**A deployment bug the benchmarks found.** On a fresh MySQL 8 server the API crashed at startup
+because `cryptography`, which MySQL 8's default login method needs, was missing from
+`requirements.txt`. It had only worked locally because Workbench had already logged in as the app
+user and MySQL remembered that login.
+
 ---
 
 ## Roles

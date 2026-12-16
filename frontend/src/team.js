@@ -15,7 +15,7 @@ export const project = {
 
 export const team = [
   { name: 'Anish Dev Edward', usn: 'U25UV24T029013' },
-  { name: 'Agastya S Raju', usn: 'U25UV24T029005' },
+  
 ]
 
 export const guide = {
